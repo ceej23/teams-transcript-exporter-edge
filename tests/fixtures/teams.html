@@ -1,0 +1,178 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Chat | Weekly Delivery Sync | Microsoft Teams</title>
+<style>
+  body { font: 14px "Segoe UI", sans-serif; margin: 0; }
+  header { display: flex; gap: 6px; padding: 8px; border-bottom: 1px solid #ddd; align-items: center; }
+  .pills { display: flex; gap: 4px; margin: 6px 0; }
+  .bold-copy { display: block; height: 0; overflow: hidden; font-weight: 700; }
+  [aria-selected="true"] { background: #e8e8ff; }
+  .menu { position: absolute; background: #fff; border: 1px solid #ccc; padding: 4px; }
+  #recapBody { display: flex; gap: 12px; padding: 8px; }
+  #left, #right { flex: 1; min-width: 0; }
+  iframe { width: 100%; height: 420px; border: 1px solid #ccc; }
+</style>
+</head>
+<body>
+  <!--
+    Fake Teams meeting page. Query string options:
+      narrow=1    Recap tab hidden behind the header's "+N" overflow
+      nostream=1  The recap's transcript frame doesn't name a Stream recording
+      norecap=1   Meeting has no Recap at all
+  -->
+  <header id="header"></header>
+  <main id="main"></main>
+  <script src="/_fixtures/transcript.js"></script>
+  <script>
+    const params = new URLSearchParams(location.search);
+    const NARROW = params.has("narrow"), NOSTREAM = params.has("nostream"), NORECAP = params.has("norecap");
+    const SP = "https://contoso.sharepoint.com/personal/alice_contoso_com/_layouts/15/xplatplugins.aspx";
+    const rows = TTEFixture.makeRows();
+    const speech = rows.filter((r) => r.type === "speech");
+    const end = speech[speech.length - 1].seconds + 10;
+
+    // Speaker timeline segments, derived from the transcript so talk time adds up.
+    // The recap spells "Ian Ah Po" as "Ian Po", as the real one sometimes does.
+    const recapName = (n) => (n === "Ian Ah Po" ? "Ian Po" : n);
+    const segments = new Map();
+    speech.forEach((r, i) => {
+      const stop = i + 1 < speech.length ? speech[i + 1].seconds : end;
+      const list = segments.get(recapName(r.speaker)) || [];
+      const prev = list[list.length - 1];
+      if (prev && prev[1] === r.seconds) prev[1] = stop; else list.push([r.seconds, stop]);
+      segments.set(recapName(r.speaker), list);
+    });
+    const speakerNames = [...segments.keys()];
+    const topicTitles = ["Kick-off and agenda", "Delivery status", "Risks and blockers", "Next steps"];
+    const topics = topicTitles.map((t, i) => [t, Math.round((end * i) / 4), Math.round((end * (i + 1)) / 4)]);
+
+    const state = { view: "chat", left: "Chapters", right: "Notes", showAll: false, expanded: false, menu: false, headerMenu: false, shownRight: null };
+
+    const el = (html) => { const t = document.createElement("template"); t.innerHTML = html.trim(); return t.content.firstChild; };
+    const pill = (label, selected, extra = "") => `<button role="tab" type="button" aria-selected="${selected}" ${extra}><span>${label}</span><span class="bold-copy">${label}</span></button>`;
+
+    function renderHeader() {
+      const h = document.getElementById("header");
+      h.innerHTML = `<b>Weekly Delivery Sync</b>
+        <button type="button" data-tid="tab-item-com.microsoft.chattabs.chat">Chat</button>
+        <button type="button" data-tid="tab-item-com.microsoft.chattabs.files">Shared</button>
+        ${NORECAP ? "" : NARROW ? `<button type="button" data-tid="tab-overflow-button">+1</button>` : `<button type="button" data-tid="tab-item-com.microsoft.chattabs.recap">Recap</button>`}
+        <span data-tid="chat-header-participant-count" aria-label="View and add participants, 12 participants, including external people">12</span>`;
+      if (state.headerMenu) {
+        const m = el(`<div class="menu" role="menu"><button type="button" role="menuitem" data-tid="overflow-item-com.microsoft.chattabs.recap">Recap</button></div>`);
+        h.append(m);
+      }
+    }
+
+    function renderLeft() {
+      let body = "";
+      if (state.left === "Speakers") {
+        const shown = state.showAll ? speakerNames : speakerNames.slice(0, 3);
+        body = shown.map((n) => `<div role="toolbar" aria-label="${n} speaks">${n}: ` +
+          segments.get(n).map(([a, b]) => `<button type="button" aria-label="from ${TTEFixture.spoken(a)} to ${TTEFixture.spoken(b)}"></button>`).join("") + `</div>`).join("") +
+          `<div data-tid="Meeting-Recap-Speakers-Renderer-footer"><button type="button">${state.showAll ? "Show less" : `Show all (${speakerNames.length})`}</button></div>`;
+      } else if (state.left === "Topics") {
+        body = `<div data-tid="meeting-recap-topic-bar-list">` +
+          topics.map(([t, a, b], i) => `<button type="button" aria-label="${t} from ${TTEFixture.spoken(a)} to ${TTEFixture.spoken(b)}, ${i + 1} of ${topics.length}">${t}</button>`).join("") + `</div>`;
+      } else {
+        body = `<div>Chapters go here</div>`;
+      }
+      return body;
+    }
+
+    const NOTES = [
+      ["Delivery status", "The team is on track for the November release.", "12:04", ["Two features moved to the next sprint.", "QA sign-off due Friday."]],
+      ["Risks", "Vendor API limits could slow the data migration.", "34:10", ["Alice to raise with the vendor."]],
+    ];
+    // Expanding adds the level-2 rows to the existing grid, as Teams does.
+    function renderNotes() {
+      const grid = document.querySelector('[data-testid="ai-notes-tree-grid-renderer"]');
+      if (!grid) return;
+      document.querySelector('[data-testid="ai-notes-expand-collapse-all-button"]').textContent = state.expanded ? "Collapse all" : "Expand all";
+      grid.innerHTML = NOTES.map(([h, t, ts, subs]) => `<div role="row" aria-level="1"><p><strong>${h}:</strong> ${t}</p><a data-testid="timestamp-link">${ts}</a></div>` +
+        (state.expanded ? subs.map((x) => `<div role="row" aria-level="2"><p>${x}</p></div>`).join("") : "")).join("");
+    }
+
+    function renderRight() {
+      let body = "";
+      if (state.right === "AI summary") {
+        body = `<button type="button" data-testid="ai-notes-expand-collapse-all-button"></button>
+          <div data-testid="ai-notes-tree-grid-renderer" role="treegrid"></div>
+          <div data-testid="ai-tasks-tree-component" role="tree">
+            <div role="treeitem">Alice to confirm vendor API limits</div>
+            <div role="treeitem">Priya to update the release plan</div>
+          </div>`;
+      } else if (state.right === "Transcript") {
+        body = `<form target="RecapxPlatIframe" method="post" action="${SP}?${NOSTREAM ? "app=teams" : "uniqueId=7f3c2a10-1111-4abc-9def-000000000042"}&embed=1"><input type="hidden" name="token" value="x"></form>
+                <iframe name="RecapxPlatIframe"></iframe>`;
+      } else {
+        body = `<div>Your notes</div>`;
+      }
+      return body;
+    }
+
+    // Like the real (React) Teams, the recap's pill lists stay in the page while
+    // you switch tabs; only the selection and the content under them change.
+    function render() {
+      renderHeader();
+      const main = document.getElementById("main");
+      if (state.view !== "recap") {
+        main.innerHTML = state.view === "chat"
+          ? `<div id="chat"><p>Alice: thanks all</p><p>Meeting ended: at Friday 15:59 after 1 hour 31 minutes 19 seconds</p></div>`
+          : `<div>Shared files</div>`;
+      } else {
+        if (!main.querySelector('[data-tid="meeting-recap-main-panel"]')) {
+          main.innerHTML = `<div data-tid="meeting-recap-main-panel"><div>30 October 2026 14:30 - 16:00</div><div id="recapBody">
+            <div id="left"><div class="pills" data-tid="recap-left-panel-pill-list">${["Chapters", "Speakers", "Topics"].map((l) => pill(l, false)).join("")}</div><div id="leftBody"></div></div>
+            <div id="right"><div class="pills" data-tid="recap-right-panel-pill-list">${pill("Notes", false)}${pill("Transcript", false)}<button type="button">+1</button></div><div id="rightBody"></div></div>
+          </div></div>`;
+          state.shownRight = null;
+        }
+        for (const t of main.querySelectorAll('[role="tab"]')) {
+          const list = t.closest("[data-tid]").getAttribute("data-tid");
+          const label = t.querySelector("span").textContent;
+          t.setAttribute("aria-selected", String(label === (list.includes("left") ? state.left : state.right)));
+        }
+        main.querySelector("#leftBody").innerHTML = renderLeft();
+        // Re-render the right side only when its tab or contents change, so the transcript frame isn't reloaded needlessly.
+        const rightKey = state.right;
+        if (state.shownRight !== rightKey) {
+          main.querySelector("#rightBody").innerHTML = renderRight();
+          state.shownRight = rightKey;
+          const form = main.querySelector('form[target="RecapxPlatIframe"]');
+          if (form) form.submit();
+        }
+        renderNotes();
+      }
+      if (state.menu && !document.getElementById("pillMenu")) document.body.append(el(`<div class="menu" id="pillMenu" role="menu"><button type="button" role="menuitem">AI summary</button></div>`));
+      if (!state.menu) document.getElementById("pillMenu")?.remove();
+    }
+
+    document.addEventListener("click", (e) => {
+      const b = e.target.closest("button");
+      if (!b) return;
+      const tid = b.getAttribute("data-tid");
+      const label = b.querySelector("span")?.textContent || b.textContent.trim();
+      if (tid === "tab-item-com.microsoft.chattabs.chat") { state.view = "chat"; document.title = "Chat | Weekly Delivery Sync | Microsoft Teams"; }
+      else if (tid === "tab-item-com.microsoft.chattabs.files") state.view = "files";
+      else if (tid === "tab-item-com.microsoft.chattabs.recap" || tid === "overflow-item-com.microsoft.chattabs.recap") {
+        state.view = "recap"; state.headerMenu = false; document.title = "Recap | Weekly Delivery Sync | Microsoft Teams";
+      } else if (tid === "tab-overflow-button") state.headerMenu = !state.headerMenu;
+      else if (b.closest('[data-tid="recap-left-panel-pill-list"]')) state.left = label;
+      else if (b.closest('[data-tid="recap-right-panel-pill-list"]')) {
+        if (label === "+1") state.menu = !state.menu; else state.right = label;
+      } else if (b.closest("#pillMenu")) { state.right = "AI summary"; state.menu = false; }
+      else if (b.closest('[data-tid="Meeting-Recap-Speakers-Renderer-footer"]')) state.showAll = !state.showAll;
+      else if (b.getAttribute("data-testid") === "ai-notes-expand-collapse-all-button") state.expanded = !state.expanded;
+      else return;
+      // Teams re-renders a moment after a click.
+      setTimeout(render, 120);
+    });
+
+    window.__fixtureState = state;
+    render();
+  </script>
+</body>
+</html>

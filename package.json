@@ -1,0 +1,14 @@
+{
+  "name": "teams-transcript-exporter-edge",
+  "version": "1.1.1",
+  "private": true,
+  "description": "Microsoft Edge extension that saves Teams meeting transcripts as Markdown or Word.",
+  "scripts": {
+    "test": "node tests/e2e.cjs",
+    "test:edge": "node tests/e2e.cjs --browser=msedge",
+    "package": "bash scripts/package.sh"
+  },
+  "devDependencies": {
+    "playwright": "^1.63.0"
+  }
+}

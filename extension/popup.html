@@ -1,0 +1,39 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  body { font: 13px "Segoe UI", system-ui, sans-serif; width: 260px; margin: 0; padding: 14px; color: #242424; }
+  h1 { font-size: 14px; margin: 0 0 10px; }
+  .row { display: flex; gap: 8px; }
+  button { flex: 1; padding: 8px; border-radius: 6px; border: 1px solid #5b5fc7; background: #5b5fc7; color: #fff; font: inherit; cursor: pointer; }
+  button.secondary { background: #fff; color: #5b5fc7; }
+  button:disabled { opacity: .5; cursor: default; }
+  label { display: block; margin-bottom: 4px; color: #616161; }
+  select { width: 100%; margin-bottom: 10px; padding: 6px; border-radius: 6px; border: 1px solid #c7c7c7; font: inherit; background: inherit; color: inherit; }
+  #status { margin-top: 10px; white-space: pre-line; min-height: 18px; color: #616161; line-height: 1.4; }
+  #status.error { color: #c4314b; }
+  @media (prefers-color-scheme: dark) {
+    body { background: #292929; color: #f0f0f0; }
+    button.secondary { background: #292929; color: #a6a9f5; border-color: #a6a9f5; }
+    #status { color: #c8c8c8; }
+    #status.error { color: #f1707b; }
+  }
+</style>
+</head>
+<body>
+  <h1>Export meeting transcript</h1>
+  <label for="contents">Include</label>
+  <select id="contents">
+    <option value="both">Summary + transcript</option>
+    <option value="summary">Summary only</option>
+    <option value="transcript">Transcript only</option>
+  </select>
+  <div class="row">
+    <button id="md">Markdown</button>
+    <button id="docx" class="secondary">Word</button>
+  </div>
+  <div id="status">Open the meeting in Teams (any tab) or its recording in Stream, then choose a format.</div>
+  <script src="popup.js"></script>
+</body>
+</html>

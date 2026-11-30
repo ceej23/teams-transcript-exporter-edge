@@ -1,0 +1,30 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Weekly Delivery Sync-20261030_143713-Meeting Recording.mp4</title>
+<style>
+  body { font: 14px "Segoe UI", sans-serif; margin: 0; display: flex; height: 100vh; }
+  #player { flex: 1; background: #111; color: #888; display: grid; place-items: center; }
+  #rail { width: 380px; border-left: 1px solid #ccc; padding: 8px; }
+</style>
+</head>
+<body>
+  <div id="player">video</div>
+  <div id="rail">
+    <!-- Stream's rail buttons carry an icon-font glyph before the label. -->
+    <button id="transcriptButton" type="button" aria-label="Transcript"><span>&#xE8A5;</span> Transcript</button>
+    <button type="button">Chapters</button>
+    <div id="panel"></div>
+  </div>
+  <script src="/_fixtures/transcript.js"></script>
+  <script>
+    document.getElementById("transcriptButton").addEventListener("click", () => {
+      const panel = document.getElementById("panel");
+      if (panel.firstChild) return;
+      // The transcript loads a moment after the button is pressed.
+      setTimeout(() => TTEFixture.renderTranscript(panel), 300);
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,42 @@
+{
+  "manifest_version": 3,
+  "name": "Teams Transcript Exporter",
+  "version": "1.1.1",
+  "description": "Save the transcript shown in a Teams meeting recap (or Stream recording) as Markdown or Word. Edge edition.",
+  "minimum_chrome_version": "102",
+  "permissions": ["scripting", "downloads", "storage"],
+  "host_permissions": [
+    "https://teams.cloud.microsoft/*",
+    "https://teams.microsoft.com/*",
+    "https://*.sharepoint.com/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_title": "Export Teams transcript",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://teams.cloud.microsoft/*",
+        "https://teams.microsoft.com/*",
+        "https://*.sharepoint.com/*"
+      ],
+      "js": ["docx.js", "content.js"],
+      "all_frames": true,
+      "run_at": "document_idle"
+    }
+  ]
+}
